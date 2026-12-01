@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "straycat-ai"
+version = "0.1.0"
+description = "Linux AI & MCP runtime drift monitor with OCSF SIEM telemetry and optional off-host AWS Bedrock semantic scoring."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "GPL-3.0-only" }
+authors = [{ name = "Simon Im" }]
+keywords = ["ai-security", "mcp", "linux", "drift-detection", "siem", "ocsf", "devsecops"]
+dependencies = []
+
+[project.optional-dependencies]
+bedrock = ["boto3>=1.34.0"]
+
+[project.scripts]
+straycat = "straycat.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["straycat*"]

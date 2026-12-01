@@ -1,0 +1,10 @@
+/var/log/straycat/*.jsonl {
+    daily
+    rotate 14
+    maxsize 1G
+    missingok
+    notifempty
+    compress
+    delaycompress
+    copytruncate
+}

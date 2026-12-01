@@ -1,0 +1,19 @@
+# ============================================================================
+# straycat — Splunk SPL Detection & Hunting Queries
+# Sourcetype: straycat:ocsf (tailing /var/log/straycat/events.jsonl)
+# ============================================================================
+
+# 1. High & Critical AI / MCP Drift Alerts
+index=security sourcetype="straycat:ocsf" severity IN ("HIGH", "CRITICAL")
+| table _time, device.hostname, severity, finding.uid, finding.title, "resources{}.uid"
+| sort - _time
+
+# 2. MCP Rug-Pulls & Tool Poisoning Across Fleet
+index=security sourcetype="straycat:ocsf"
+  (finding.uid="straycat:mcp_server_mutated" OR finding.uid="straycat:mcp_tool_rug_pull" OR finding.uid="straycat:rule_unicode_tag_smuggling")
+| stats count values(finding.title) as alerts values("resources{}.uid") as targets by device.hostname
+
+# 3. Shadow AI Processes & Root-Privileged Agents
+index=security sourcetype="straycat:ocsf"
+  (finding.uid="straycat:shadow_ai_process" OR finding.uid="straycat:ai_running_as_root" OR finding.uid="straycat:llm_port_exposed")
+| table _time, device.hostname, severity, finding.title, unmapped.cmdline

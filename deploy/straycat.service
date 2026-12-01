@@ -1,0 +1,31 @@
+[Unit]
+Description=straycat — Linux AI & MCP Runtime Drift Monitor
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Run as a dedicated unprivileged service user (create with: useradd -r -s /usr/sbin/nologin straycat)
+User=straycat
+Group=straycat
+
+# Least-privilege Linux capabilities for host-wide read-only visibility (no full root!)
+AmbientCapabilities=CAP_DAC_READ_SEARCH CAP_SYS_PTRACE
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_SYS_PTRACE
+
+ExecStart=/usr/local/bin/straycat --no-banner --state-dir /etc/straycat watch --interval 5
+Restart=on-failure
+RestartSec=5
+
+# Systemd sandboxing
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/etc/straycat /var/log/straycat
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target
