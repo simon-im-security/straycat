@@ -1,12 +1,12 @@
 ```text
   ▄▀▀ ▀█▀ █▀▄ ▄▀▄ █ █ ▄▀▀ ▄▀▄ ▀█▀   v0.1.0
   ▀▀▄  █  █▀▄ █▀█  █  █   █▀█  █    Linux AI & MCP Runtime Drift Monitor
-  ▀▀   ▀  ▀ ▀ ▀ ▀  ▀  ▀▀▀ ▀ ▀  ▀    Watchdog · OCSF SIEM · Tamper-Evident Logs
+  ▀▀   ▀  ▀ ▀ ▀ ▀  ▀  ▀▀▀ ▀ ▀  ▀    Watchdog · Linux /proc · Tamper-Evident Logs
 
-     _     /\_/\
-    ( \___/  o.o)  ~
-    (           )
-     \__u___u__/
+         /\_/\
+       =( ^.^ )=
+      (         )
+       \__u_u__/
 ```
 
 ## The Problem
@@ -22,7 +22,7 @@ Traditional EDR and FIM tools watch `/etc` and `~/.bashrc`, not `.mcp.json`, `SK
 - **MCP rug-pulls and config tampering**: Watches `.mcp.json`, `~/.claude.json`, `~/.cursor/mcp.json`, and other agent configs. Flags new servers, changed commands/args, permission bypass flags (`dangerouslySkipPermissions`, wildcard `Bash(*)`), and sensitive credentials (`AWS_SECRET_*`, `GITHUB_TOKEN`, `FALCON_*`, `WIZ_*`) injected into MCP env blocks. Also supports active JSON-RPC `tools/list` hash pinning (`--probe-mcp`).
 - **Hidden Markdown rule backdoors**: Scans `CLAUDE.md`, `SKILL.md`, `AGENTS.md`, and `.cursorrules` for invisible Unicode Tag smuggling (`U+E0000-U+E007F`), bidi overrides, hidden HTML comments, and exfiltration or guardrail-bypass instructions.
 - **Rogue or exposed local AI processes**: Walks Linux `/proc` to find top-level AI runtimes (Claude, AGY, Cursor, BionicGPT, Codex, Windsurf, Ollama, vLLM, llama.cpp, Open WebUI, LiteLLM) along with their full child process trees and `/proc/net/tcp` sockets. Flags AI runtimes running as `root` (UID 0), local LLM servers bound to `0.0.0.0`, shadow AI processes, and risky child shells (`curl`, `nc`, `ssh`).
-- **Tamper-evident SOC logs**: Writes OCSF Security Findings (`events.jsonl`) and a full AI activity audit trail (`activity.jsonl`) with SHA-256 hash chaining (`verify-logs`), automatic 1-10 GB gzip rotation, periodic heartbeats, and ready-to-use CrowdStrike LogScale (CQL) and Splunk SPL queries.
+- **Tamper-evident logs**: Writes structured JSONL alert logs (`events.jsonl`) and a full AI activity audit trail (`activity.jsonl`) with SHA-256 hash chaining (`verify-logs`), automatic 1-10 GB gzip rotation, and periodic heartbeats.
 
 ## How it compares to other tools
 
@@ -57,14 +57,6 @@ $ straycat verify-logs
   ✗ OCSF Alerts TAMPERED: Hash chain mismatch at line 2 (expected 866745ebbfc9..., got 15a0b30f8411...)
 ```
 
-Hunting those OCSF alerts directly in CrowdStrike Falcon NG-SIEM (LogScale / CQL):
-
-```sql
-metadata.product.name="straycat"
-| finding.uid=/straycat:(mcp_server_mutated|mcp_tool_rug_pull|composite_agent_compromise_signal)/
-| table([@timestamp, device.hostname, severity, finding.uid, finding.title, resources[0].uid])
-```
-
 ## Install
 
 Ubuntu and WSL only for now.
@@ -96,8 +88,7 @@ straycat export
 
 - **Normal user (no `sudo`)**: `~/.config/straycat/` and `~/.local/state/straycat/`
 - **System service (`sudo straycat install`)**: `/etc/straycat/` and `/var/log/straycat/`, using a hardened `systemd` unit ([deploy/straycat.service](deploy/straycat.service)) with read-only Linux capabilities (`CAP_DAC_READ_SEARCH`, `CAP_SYS_PTRACE`) instead of full `root`.
-- **Headless / SSH alerts**: live terminal output, `syslog`/`journald`, optional `--notify-wall` broadcasts to active SSH sessions, and `--webhook` for Slack, Discord, Splunk HEC, or CrowdStrike NG-SIEM.
-- **SIEM queries**: [detections/crowdstrike_logscale.cql](detections/crowdstrike_logscale.cql) and [detections/splunk.spl](detections/splunk.spl).
+- **Headless / SSH alerts**: live terminal output, `syslog`/`journald`, optional `--notify-wall` broadcasts to active SSH sessions, and `--webhook` for Slack, Discord, or any HTTP endpoint.
 
 ## License
 

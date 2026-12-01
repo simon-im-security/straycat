@@ -48,12 +48,12 @@ def print_banner(version: str = "0.1.0") -> None:
     print()
     print(f"  {W}▄▀▀ ▀█▀ █▀▄ ▄▀▄ █ █ ▄▀▀ ▄▀▄ ▀█▀{Z}   {T}v{version}{Z}")
     print(f"  {W}▀▀▄  █  █▀▄ █▀█  █  █   █▀█  █ {Z}   {D}Linux AI & MCP Runtime Drift Monitor{Z}")
-    print(f"  {W}▀▀   ▀  ▀ ▀ ▀ ▀  ▀  ▀▀▀ ▀ ▀  ▀ {Z}   {D}Watchdog · OCSF SIEM · Tamper-Evident Logs{Z}")
+    print(f"  {W}▀▀   ▀  ▀ ▀ ▀ ▀  ▀  ▀▀▀ ▀ ▀  ▀ {Z}   {D}Watchdog · Linux /proc · Tamper-Evident Logs{Z}")
     print()
-    print(f"     {G}_     /\\_/\\{Z}")
-    print(f"    {G}( \\___/  o.o){Z}  {D}~{Z}")
-    print(f"    {G}(           ){Z}")
-    print(f"     {G}\\__u___u__/{Z}")
+    print(f"         {G}/\\_/\\{Z}")
+    print(f"       {G}=( ^.^ )={Z}")
+    print(f"      {G}(         ){Z}")
+    print(f"       {G}\\__u_u__/{Z}")
     print()
 
 
