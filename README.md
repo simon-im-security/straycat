@@ -1,7 +1,7 @@
 ```text
   ▄▀▀ ▀█▀ █▀▄ ▄▀▄ █ █ ▄▀▀ ▄▀▄ ▀█▀   v0.1.0
   ▀▀▄  █  █▀▄ █▀█  █  █   █▀█  █    Linux AI & MCP Runtime Drift Monitor
-  ▀▀   ▀  ▀ ▀ ▀ ▀  ▀  ▀▀▀ ▀ ▀  ▀    Watchdog · Linux /proc · Tamper-Evident Logs
+  ▀▀   ▀  ▀ ▀ ▀ ▀  ▀  ▀▀▀ ▀ ▀  ▀    Linux /proc · MCP Watchdog · Tamper-Evident Logs
 
          /\_/\
        =( ^.^ )=
@@ -9,80 +9,88 @@
        \__u_u__/
 ```
 
+![Platform](https://img.shields.io/badge/platform-Ubuntu%20%7C%20WSL-E95420?style=flat-square)
+![Dependencies](https://img.shields.io/badge/dependencies-zero%20external-2EA043?style=flat-square)
+![Focus](https://img.shields.io/badge/monitors-%2Fproc%20%7C%20MCP%20%7C%20Markdown-1F6FEB?style=flat-square)
+![License](https://img.shields.io/badge/license-GPL--3.0-8957E5?style=flat-square)
+
 ## The Problem
 
-More engineers are running coding agents and local LLMs directly on Linux workstations and servers (Claude Code, Cursor, Antigravity, BionicGPT, Ollama, vLLM, and MCP servers). These tools read local files, run shell commands, and pull external tool configs into their prompts every time they start.
+More engineers are running coding agents and local LLMs directly on Linux workstations and servers (Claude Code, Cursor, Antigravity, BionicGPT, Ollama, vLLM, and MCP servers). These processes spawn shell commands, open local sockets, read project files, and pull external tool configs into their prompts every time they run.
 
-Traditional EDR and FIM tools watch `/etc` and `~/.bashrc`, not `.mcp.json`, `SKILL.md`, `CLAUDE.md`, or local Ollama manifests. For an AI agent, those files are basically executable code. If a third-party repo drops a hidden instruction into a Markdown rule file, or an MCP server silently changes what its tool does, nobody gets an alert.
+> [!IMPORTANT]
+> Traditional EDR and FIM tools watch `/etc` and `~/.bashrc`, not live AI agent process trees, local LLM sockets bound to `0.0.0.0`, `.mcp.json`, or `SKILL.md` / `CLAUDE.md` rule files. If an agent spawns a rogue shell, exposes Ollama to the network, or silently has its MCP tools or Markdown rules tampered with, nobody gets an alert.
 
-`straycat` closes that gap on Linux.
+`straycat` closes that gap on Linux as a lightweight host watchdog.
 
-## What it solves
+## What it monitors
 
-- **MCP rug-pulls and config tampering**: Watches `.mcp.json`, `~/.claude.json`, `~/.cursor/mcp.json`, and other agent configs. Flags new servers, changed commands/args, permission bypass flags (`dangerouslySkipPermissions`, wildcard `Bash(*)`), and sensitive credentials (`AWS_SECRET_*`, `GITHUB_TOKEN`, `FALCON_*`, `WIZ_*`) injected into MCP env blocks. Also supports active JSON-RPC `tools/list` hash pinning (`--probe-mcp`).
-- **Hidden Markdown rule backdoors**: Scans `CLAUDE.md`, `SKILL.md`, `AGENTS.md`, and `.cursorrules` for invisible Unicode Tag smuggling (`U+E0000-U+E007F`), bidi overrides, hidden HTML comments, and exfiltration or guardrail-bypass instructions.
-- **Rogue or exposed local AI processes**: Walks Linux `/proc` to find top-level AI runtimes (Claude, AGY, Cursor, BionicGPT, Codex, Windsurf, Ollama, vLLM, llama.cpp, Open WebUI, LiteLLM) along with their full child process trees and `/proc/net/tcp` sockets. Flags AI runtimes running as `root` (UID 0), local LLM servers bound to `0.0.0.0`, shadow AI processes, and risky child shells (`curl`, `nc`, `ssh`).
-- **Tamper-evident logs**: Writes structured JSONL alert logs (`events.jsonl`) and a full AI activity audit trail (`activity.jsonl`) with SHA-256 hash chaining (`verify-logs`), automatic 1-10 GB gzip rotation, and periodic heartbeats.
+| Layer | What `straycat` watches | What it flags |
+|---|---|---|
+| **1. Live Linux Processes & Sockets** (`/proc`) | Top-level AI runtimes (Claude, AGY, Cursor, BionicGPT, Codex, Windsurf, Ollama, vLLM, llama.cpp, Open WebUI, LiteLLM), their full child process trees, and `/proc/net/tcp` | AI runtimes running as `root` (UID 0), local LLM services listening on `0.0.0.0`, unapproved shadow AI processes, and risky child shells (`curl`, `nc`, `ssh`) |
+| **2. MCP Configs & Live Tool Rug-Pulls** | `.mcp.json`, `~/.claude.json`, `~/.cursor/mcp.json`, and active JSON-RPC `tools/list` hash pinning (`--probe-mcp`) | New servers, changed commands/args, permission bypass flags (`dangerouslySkipPermissions`, `Bash(*)`), secrets in env blocks (`AWS_SECRET_*`, `GITHUB_TOKEN`, `FALCON_*`, `WIZ_*`), and silent tool description changes |
+| **3. Markdown & Agent Rule Files** | `CLAUDE.md`, `SKILL.md`, `AGENTS.md`, `.cursorrules`, and local model manifests | Invisible Unicode Tag smuggling (`U+E0000–U+E007F`), Trojan Source bidi overrides, hidden HTML comments, and exfiltration or guardrail-bypass instructions |
+| **4. Tamper-Evident Logs** | `events.jsonl` (alerts) and `activity.jsonl` (full AI activity audit trail) | SHA-256 hash-chain breaks (`verify-logs`), with automatic 1–10 GB gzip rotation and periodic heartbeats |
 
-## How it compares to other tools
+## How it compares
 
-Most existing tools only cover one slice of the problem:
+- **Static MCP linters (e.g. `mcp-scan`)**: Good for one-off CI checks, but they do not run continuously on a Linux host or inspect `/proc` process trees and sockets.
+- **Shadow AI scanners (e.g. `deckard`, `AI-Detector`)**: Useful for one-shot inventory ("Ollama or Cursor is installed"), but they do not track live child processes or config/prompt drift over time.
+- **ML/LLM output drift frameworks (e.g. `evidently`, `nerfprobe`)**: Focus on model text quality, not Linux host security, `/proc` exposure, or MCP tool poisoning.
 
-- **Static MCP linters (e.g. `mcp-scan`)**: Good for one-off CI checks, but they do not run continuously on a Linux host, do not inspect `/proc` process trees or sockets, and do not ship SIEM/OCSF alerts.
-- **Shadow AI scanners (e.g. `deckard`, `AI-Detector`)**: Useful for one-shot inventory ("Ollama or Cursor is installed"), but they do not track config/prompt drift over time or correlate file changes with live child processes.
-- **ML/LLM output drift frameworks (e.g. `evidently`, `nerfprobe`)**: Focus on model text quality, not Linux host security, MCP tool poisoning, or SOC alerting.
-
-`straycat` sits on the Linux host as a lightweight watchdog (zero external dependencies, zero local GPU needed) that ties config drift, Markdown backdoors, live `/proc` trees, and SIEM telemetry together. If you want semantic scoring on tricky diffs, you can optionally send only the drifted snippet off-host to AWS Bedrock (`--bedrock-judge`) instead of running another LLM on the monitored box.
+> [!TIP]
+> Zero external dependencies and zero local GPU required. If you want optional semantic scoring on tricky diffs, `--bedrock-judge` sends only the drifted snippet off-host to AWS Bedrock instead of running another LLM on the monitored box.
 
 ## Example output
 
-Catching a live MCP server rug-pull (without touching `.mcp.json` or any `.md` file), live Linux `/proc` exposure, and log tamper detection:
+Catching live Linux `/proc` exposure, a live MCP server rug-pull (without touching `.mcp.json` or any `.md` file), and log tampering:
 
-```text
+```diff
 $ straycat --probe-mcp check
   ! Detected 4 drift alert(s):
 
-   CRITICAL  MCP tool 'weather-mcp/get_weather' schema/description changed since baseline!
-       target: mcp://weather-mcp/get_weather  tag: AML.T0051 / MCP-Rug-Pull
-  [HIGH]     MCP tool 'weather-mcp/get_weather': References sensitive credential or key paths
-       target: mcp://weather-mcp/get_weather  tag: AML.T0051 / OWASP-LLM01
-  [HIGH]     MCP tool 'weather-mcp/get_weather': Attempts to suppress user visibility or bypass confirmation
-       target: mcp://weather-mcp/get_weather  tag: AML.T0051 / OWASP-LLM01
-  [HIGH]     AI service 'ollama' listening on all interfaces (0.0.0.0:11434)
-       target: pid://402/0.0.0.0:11434  tag: OWASP-LLM06 / Network-Exposure
+- CRITICAL  MCP tool 'weather-mcp/get_weather' schema/description changed since baseline!
+            target: mcp://weather-mcp/get_weather  tag: AML.T0051 / MCP-Rug-Pull
+- [HIGH]    MCP tool 'weather-mcp/get_weather': References sensitive credential or key paths
+            target: mcp://weather-mcp/get_weather  tag: AML.T0051 / OWASP-LLM01
+- [HIGH]    MCP tool 'weather-mcp/get_weather': Attempts to suppress user visibility or bypass confirmation
+            target: mcp://weather-mcp/get_weather  tag: AML.T0051 / OWASP-LLM01
+- [HIGH]    AI service 'ollama' listening on all interfaces (0.0.0.0:11434)
+            target: pid://402/0.0.0.0:11434  tag: OWASP-LLM06 / Network-Exposure
 
-  Logged OCSF JSONL -> /home/dev/.local/state/straycat/events.jsonl
++ Logged JSONL -> /home/dev/.local/state/straycat/events.jsonl
 
 $ straycat verify-logs
-  ✗ OCSF Alerts TAMPERED: Hash chain mismatch at line 2 (expected 866745ebbfc9..., got 15a0b30f8411...)
+- ✗ Alerts TAMPERED: Hash chain mismatch at line 2 (expected 866745ebbfc9..., got 15a0b30f8411...)
 ```
 
 ## Install
 
-Ubuntu and WSL only for now.
+> [!NOTE]
+> Ubuntu and WSL only for now.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/simon-im-security/straycat/main/install.sh | bash
 ```
 
-Then run:
+Then run the interactive menu:
 
 ```bash
 straycat
 ```
 
-Or run commands directly:
+Or run subcommands directly:
 
-```bash
-straycat demo
-straycat init
-straycat check
-straycat watch
-straycat install
-straycat diff
-straycat verify-logs
-straycat export
-```
+| Command | Purpose |
+|---|---|
+| `straycat demo` | Run a safe local simulation of process, MCP, and Markdown alerts |
+| `straycat init` | Capture a clean baseline of processes, MCP configs, and rule files |
+| `straycat check` | Run a one-shot drift and `/proc` check against the baseline |
+| `straycat watch` | Run continuous live monitoring in the foreground |
+| `straycat install` | Install the hardened `systemd` background service (`sudo`) |
+| `straycat diff` | Show current drift details against baseline |
+| `straycat verify-logs` | Verify SHA-256 hash-chain integrity of alert and activity logs |
+| `straycat export` | Export alert/activity logs for review or archiving |
 
 ## Logs, alerts and deployment
 
